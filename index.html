@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>EmoSSLSphere Demo</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"/>
+
+  <!-- Bootstrap & deps -->
+  <link href="https://stackpath.bootstrapcdn.com/bootstrap/4.4.1/css/bootstrap.min.css" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.13.0/js/all.min.js" crossorigin="anonymous"></script>
+
+  <link href="css/styles.css" rel="stylesheet" />
+  <link rel="stylesheet" href="css/heading.css" />
+  <link rel="stylesheet" href="css/body.css" />
+
+  <style>
+    a:link, a:visited { color: black; text-decoration: none; }
+    a:hover { color: #3355ff; text-decoration: underline; }
+
+    .page-section { padding: 0rem 0; }
+    .page-section + .page-section { padding-top: 2.5rem; }
+    p { margin-top: 0; margin-bottom: 1.25rem; line-height: 1.7; }
+    .lead { margin-bottom: 1.5rem; line-height: 1.8; }
+
+    .demo-card { border-radius: 1rem; box-shadow: 0 4px 16px rgba(0,0,0,.06); }
+    .sys-badge { font-size: 11px; padding: .15rem .4rem; border: 1px solid rgba(0,0,0,.08); border-radius: .375rem; }
+    .lang-title { font-weight: 600; font-size: 13px; color: #334155; }
+    audio { width: 100%; }
+
+    .fig-box { height: clamp(260px, 28vw, 420px); }
+    .object-contain { object-fit: contain; }
+    .zoomable { cursor: zoom-in; }
+
+    #mainNav { background:#073190!important; }
+    #mainNav .nav-link { color:#cbd5e1!important; }
+    #mainNav .nav-link:hover, #mainNav .nav-link:focus { color:#93c5fd!important; }
+    #mainNav .navbar-brand { color:#fff!important; }
+  </style>
+
+<script>
+  // ====== CONFIG ======
+  const EMOTIONS  = ["Angry","Happy","Sad","Surprise"];
+  const SYSTEMS   = ["ref","baseline","ours"];
+
+  const BASE      = "assets/audio";
+
+  const EMOTION_SENTENCES = {
+  };
+
+  // ====== HELPERS ======
+  function srcOf(emotion, lang, system) {
+    return `${BASE}/${emotion.toLowerCase()}/${lang}_${system}.wav`;
+  }
+  function systemLabel(sys) {
+    if (sys === "ref") return "Reference";
+    if (sys === "baseline") return "Baseline (EmoSphereTTS)";
+    return "Proposed (EmoSSLSphere)";
+  }
+
+  function safeText(t){ return (t !== undefined && t !== null) ? t : ""; }
+
+  function innerLangCol(emotion, langCode, langName, text) {
+    const sentence = safeText(text);
+    return `
+      <div class="col-md-6 mb-3 mb-md-0">
+        <div class="p-3 bg-light rounded">
+          <div class="lang-title mb-1">${langName}</div>
+          <div class="text-muted small mb-2">${sentence}</div>
+          ${SYSTEMS.map(sys => `
+            <div class="mb-2">
+              <span class="sys-badge mr-2">${systemLabel(sys)}</span>
+              <!-- ✅ Safari 친화: <source type> 명시 -->
+              <audio preload="none" controls>
+                <source src="${srcOf(emotion, langCode, sys)}" type="audio/wav">
+                <!-- 브라우저 미지원 fallback -->
+                Your browser does not support the audio element.
+              </audio>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    `;
+  }
+
+  function buildEmotionCard(emotion) {
+    const sen = EMOTION_SENTENCES[emotion] || {en:"", ja:""};
+    return `
+      <div class="col-md-6 mb-4">
+        <div class="card demo-card">
+          <div class="card-body">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <h5 class="mb-0">${emotion}</h5>
+              <span class="badge badge-pill badge-secondary">${emotion}</span>
+            </div>
+            <div class="row">
+              ${innerLangCol(emotion, "en", "English",  sen.en)}
+              ${innerLangCol(emotion, "ja", "Japanese", sen.ja)}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function mountAudioGrid() {
+    const root = document.getElementById("audio-grid");
+    root.innerHTML = EMOTIONS.map(buildEmotionCard).join("");
+
+    // 🔎 재생 오류 로깅(경로/포맷 문제 진단용)
+    document.querySelectorAll('audio').forEach(a => {
+      a.addEventListener('error', () => {
+        const srcEl = a.querySelector('source');
+        const s = (srcEl && srcEl.src) || a.currentSrc || a.src;
+        console.error('Audio error ->', s, a.error && a.error.code);
+      });
+    });
+  }
+
+  // 한 오디오가 재생되면 다른 오디오는 자동 일시정지
+  function setupAudioPauseOthers() {
+    document.addEventListener('play', function(e) {
+      if (e.target.tagName.toLowerCase() !== 'audio') return;
+      const audios = document.getElementsByTagName('audio');
+      for (let a of audios) if (a !== e.target) a.pause();
+    }, true);
+  }
+
+  // ✅ Figure Zoom: 클릭 시 모달 열기
+  function setupFigureZoom() {
+    const zoomables = document.querySelectorAll(".zoomable");
+    const modalImg = document.getElementById("figModalImg");
+    zoomables.forEach(img => {
+      img.addEventListener("click", () => {
+        if (modalImg) {
+          modalImg.src = img.src;
+          // Bootstrap modal (jQuery 필요)
+          if (window.$) { $('#figModal').modal('show'); }
+        }
+      });
+    });
+  }
+
+  // DOM 준비 시 모든 초기화
+  document.addEventListener("DOMContentLoaded", () => {
+    mountAudioGrid();
+    setupAudioPauseOthers();
+    setupFigureZoom();
+  });
+</script>
+
+</head>
+
+<body id="page-top">
+  <!-- NAV -->
+  <nav class="navbar navbar-expand-lg fixed-top" id="mainNav">
+    <div class="container">
+      <a class="navbar-brand js-scroll-trigger" href="#page-top">EmoSSLSphere</a>
+      <button class="navbar-toggler navbar-toggler-right font-weight-bold bg-primary text-white rounded"
+              type="button" data-toggle="collapse" data-target="#navbarResponsive"
+              aria-controls="navbarResponsive" aria-expanded="false" aria-label="Toggle navigation">
+        Menu <i class="fas fa-bars"></i>
+      </button>
+      <div class="collapse navbar-collapse" id="navbarResponsive">
+        <ul class="navbar-nav ml-auto">
+          <li class="nav-item mx-0 mx-lg-1"><a class="nav-link py-3 px-0 px-lg-3 rounded js-scroll-trigger" href="#abstract">Abstract</a></li>
+          <li class="nav-item mx-0 mx-lg-1"><a class="nav-link py-3 px-0 px-lg-3 rounded js-scroll-trigger" href="#figures">Figures</a></li>
+          <li class="nav-item mx-0 mx-lg-1"><a class="nav-link py-3 px-0 px-lg-3 rounded js-scroll-trigger" href="#audio-samples">Audio Samples</a></li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <!-- HEADER -->
+  <header class="masthead bg-white text-left" style="padding-top: 7rem;">
+    <div class="container d-flex align-items-center flex-column text-center">
+      <h1 class="masthead-heading mb-2">
+        EmoSSLSphere: Multilingual Emotional Speech Synthesis with Spherical Vectors and Discrete Speech Tokens
+      </h1>
+      <p class="pre-wrap masthead-subheading font-weight-light mb-0 font-italic">
+        <br>Joonyong Park<sup>1,2</sup>, Kenichi Nakamura<sup>2</sup> <br><sup>1</sup>The University of Tokyo, Japan, <sup>2</sup>Preferred Networks Inc., Japan
+        <p class="pre-wrap masthead-subheading font-weight-light mb-0">
+        In Proceedings of the 13th ISCA Speech Synthesis Workshop (SSW13). <br> <a href="https://arxiv.org/abs/2508.11273">🔗 arXiv</a>
+      </p>
+    </div>
+  </header>
+<br>
+  <!-- ABSTRACT -->
+  <section class="page-section" id="abstract">
+    <div class="container content">
+      <div class="text-center">
+        <h2 class="page-section-heading text-secondary mb-3 d-inline-block">Abstract</h2>
+      </div>
+      <div class="row justify-content-center">
+        <div class="col-lg-10">
+          <p class="lead">
+This paper introduces EmoSSLSphere, a novel framework for multilingual emotional text-to-speech (TTS) synthesis that combines spherical emotion vectors with discrete token features derived from self-supervised learning (SSL). By encoding emotions in a continuous spherical coordinate space and leveraging SSL-based representations for semantic and acoustic modeling, EmoSSLSphere enables fine-grained emotional control, effective cross-lingual emotion transfer, and robust preservation of speaker identity.<br>We evaluate EmoSSLSphere on English and Japanese corpora, demonstrating significant improvements in speech intelligibility, spectral fidelity, prosodic consistency, and overall synthesis quality. Subjective evaluations further confirm that our method outperforms baseline models in terms of naturalness and emotional expressiveness, underscoring its potential as a scalable solution for multilingual emotional TTS.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FIGURES -->
+  <section class="page-section" id="figures">
+    <div class="container">
+      <div class="text-center">
+        <h2 class="page-section-heading text-secondary mb-3 d-inline-block">Approaches</h2>
+      </div>
+<br>
+      <div class="row">
+        <div class="col-md-6 mb-4">
+          <div class="card demo-card">
+            <div class="fig-box">
+              <img class="w-100 h-100 object-contain zoomable"
+                   src="assets/img/model_architecture.png" alt="Model Architecture">
+            </div>
+            <div class="card-footer bg-white text-center"><em>Proposed model architecture in (a) pre-training, (b) training and (c) inference stage. </em></div>
+          </div>
+        </div>
+
+        <div class="col-md-6 mb-4">
+          <div class="card demo-card">
+            <div class="fig-box">
+              <img class="w-100 h-100 object-contain zoomable"
+                   src="assets/img/experimental_method.png" alt="Experimental Method">
+            </div>
+            <div class="card-footer bg-white text-center"><em>Architectures of conventional models: (a) NATSpeech with Emotion Label and (b) EmoSphereTTS, compared with the proposed (c) EmoSSLSphere for evaluation.</em></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- AUDIO SAMPLES: 4 × (3×2) -->
+  <section class="page-section bg-light" id="audio-samples">
+    <div class="container">
+      <div class="text-center">
+        <h2 class="page-section-heading text-secondary mb-3 d-inline-block">Audio Samples</h2>
+        <br>Audio samples are from <a href="https://github.com/HLTSingapore/Emotional-Speech-Data?tab=readme-ov-file">Emotional Speech Dataset</a>
+        (ESD, English) and <a href="https://sites.google.com/site/shinnosuketakamichi/research-topics/jvnv_corpus">JVNV corpus</a> (Japanese).  
+      </div>
+<br>
+      <div class="row" id="audio-grid"><!-- injected by JS --></div>
+    </div>
+  </section>
+
+  <!-- BibTeX -->
+  <section id="bibtex" class="page-section">
+    <div class="container">
+      <div class="card p-4 p-sm-5">
+        <h2 class="page-section-heading text-secondary mb-3 d-inline-block">Citation</h2>
+        <pre class="mt-3 bg-light p-3 rounded overflow-x-auto text-xs"><code>@inproceedings{parkemosslsphere25,
+  title={Emo{SSLS}phere: Multilingual Emotional Speech Synthesis with Spherical Vectors and Discrete Speech Tokens},
+  author={Joonyong Park and Kenichi Nakamura},
+  booktitle={In Proceedings of 13th Speech Synthesis Workshop},
+  year={2025}
+}</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- Figure Zoom Modal -->
+  <div class="modal fade" id="figModal" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl" role="document">
+      <div class="modal-content bg-dark">
+        <div class="modal-body p-0 text-center">
+          <img id="figModalImg" src="" alt="figure" class="img-fluid" style="width:100%; height:auto;">
+        </div>
+        <button type="button" class="close position-absolute text-white" style="right:.75rem; top:.5rem;" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true" style="font-size:2rem;">&times;</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Back to top -->
+  <div class="scroll-to-top d-lg-none position-fixed">
+    <a class="js-scroll-trigger d-block text-center text-white rounded" href="#page-top"><i class="fa fa-chevron-up"></i></a>
+  </div>
+
+  <!-- JS deps -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.4.1/jquery.min.js"></script>
+  <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.4.1/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery-easing/1.4.1/jquery.easing.min.js"></script>
+</body>
+</html>
